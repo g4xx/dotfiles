@@ -28,6 +28,7 @@ hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("~/.local/bin/gpu-switcher"))
 hl.bind(mainMod .. " + ALT +  S", hl.dsp.exec_cmd("~/.local/bin/screenshot"))
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("~/.local/bin/randwallpaper"))
 hl.bind(mainMod .. " + S", hl.dsp.exec_cmd("~/.local/bin/hypr-outputs"))
+hl.bind(mainMod .. " + CTRL + L", hl.dsp.exec_cmd("loginctl lock-session")) -- lock via hypridle -> swaylock
 
 -- Focus Windows
 hl.bind(mainMod .. " + " .. left, hl.dsp.focus({ direction = "left" }))

@@ -15,6 +15,13 @@ is_disabled=$(hyprctl monitors all -j | jq -r --arg name "$choice" \
 
 if [ "$is_disabled" = "true" ]; then
 	hyprctl eval "hl.monitor({ output = \"$choice\", mode = \"preferred\", position = \"auto\", scale = 1, disabled = false })"
+	new_state=on
 else
 	hyprctl eval "hl.monitor({ output = \"$choice\", disabled = true })"
+	new_state=off
 fi
+
+# Remember it across Hyprland reloads (read by ~/.config/hypr/config/20-output.lua)
+state_file="$HOME/.local/state/hypr/outputs"
+mkdir -p "${state_file%/*}"
+{ grep -v "^$choice=" "$state_file" 2>/dev/null; echo "$choice=$new_state"; } > "$state_file.tmp" && mv "$state_file.tmp" "$state_file"

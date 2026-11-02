@@ -8,7 +8,9 @@
 -- Or execute your favorite apps at launch like this:
 --
 hl.on("hyprland.start", function()
+	hl.exec_cmd("mkdir -p ~/.local/state/hypr") -- for config/outputs_state.lua (Lua here cannot mkdir)
 	hl.exec_cmd("waybar")
+	hl.exec_cmd("hypridle")
 	hl.exec_cmd("nm-applet")
 	hl.exec_cmd("blueman-applet")
 	hl.exec_cmd("wl-paste --type text --watch cliphist store")

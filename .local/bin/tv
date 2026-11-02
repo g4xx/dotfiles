@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# tv - control the LG TV through Glasshouse's API.
+# Goes through Nginx Proxy Manager (tv.borowiecki.pl), which adds the API token,
+# so no secret is stored here.
+#
+#   tv vol up|down        volume one step      tv vol <0-100>   set volume
+#   tv mute               toggle mute          tv screen [on|off]  panel off/on (toggle without arg)
+#   tv hdmi1..hdmi4|livetv  switch input       tv off           standby
+#   tv say "text"         notification on TV   tv status        volume, mute, screen
+
+set -u
+BASE="${TV_URL:-https://tv.borowiecki.pl}"
+
+fail() {
+    notify-send -a tv "TV" "$1" 2>/dev/null
+    echo "tv: $1" >&2
+    exit 1
+}
+
+stats() {
+    curl -fsS --max-time 5 "$BASE/api/stats" 2>/dev/null || fail "TV not reachable (off?)"
+}
+
+# stat_field <python expression on d>
+stat_field() {
+    stats | python3 -I -c "import json,sys; d=json.load(sys.stdin); print($1)" || fail "unexpected reply from TV"
+}
+
+# control <action> [json value]
+control() {
+    local body
+    if [ $# -ge 2 ]; then body="{\"action\":\"$1\",\"value\":$2}"; else body="{\"action\":\"$1\"}"; fi
+    local reply
+    reply=$(curl -fsS --max-time 5 -H 'Content-Type: application/json' -d "$body" "$BASE/api/control" 2>/dev/null) \
+        || fail "TV not reachable (off?)"
+    case "$reply" in
+        *'"ok":true'*) ;;
+        *) fail "TV refused '$1': $reply" ;;
+    esac
+}
+
+json_string() {
+    python3 -I -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$1"
+}
+
+case "${1:-}" in
+    vol)
+        case "${2:-}" in
+            up) control volumeStep 1 ;;
+            down) control volumeStep -1 ;;
+            ''|*[!0-9]*) fail "usage: tv vol up|down|<0-100>" ;;
+            *) control volume "$2" ;;
+        esac
+        ;;
+    mute)
+        if [ "$(stat_field 'str(d.get("muted")).lower()')" = true ]; then control mute false; else control mute true; fi
+        ;;
+    screen)
+        want="${2:-toggle}"
+        if [ "$want" = toggle ]; then
+            if [ "$(stat_field 'str(d["powerState"]["screenOn"]).lower()')" = true ]; then want=off; else want=on; fi
+        fi
+        case "$want" in
+            off) control screenOff ;;
+            on) control screenOn ;;
+            *) fail "usage: tv screen [on|off]" ;;
+        esac
+        ;;
+    hdmi1|hdmi2|hdmi3|hdmi4|livetv)
+        control input "\"$1\""
+        ;;
+    off)
+        control powerOff
+        ;;
+    say)
+        shift
+        [ $# -gt 0 ] || fail "usage: tv say \"text\""
+        control toast "$(json_string "$*")"
+        ;;
+    status)
+        stat_field '"volume %s, muted %s, screen %s" % (d.get("volume"), d.get("muted"), "on" if d["powerState"]["screenOn"] else "off")'
+        ;;
+    *)
+        sed -n '6,9p' "$0" | sed 's/^# \{0,1\}//'
+        exit 2
+        ;;
+esac
