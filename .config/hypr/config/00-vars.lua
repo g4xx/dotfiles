@@ -1,4 +1,4 @@
-terminal = "alacritty"
+terminal = "kitty"
 fileManager = "nautilus"
 menu = "~/.config/rofi/scripts/launcher_t1"
 browser = "firefox"

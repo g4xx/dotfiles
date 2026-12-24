@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# hypr-keys - searchable popup with the current Hyprland shortcuts
+#
+#   hypr-keys          open the popup (run again to close it)
+#   hypr-keys --list   print the list as plain text
+#
+# Shows only binds that have a description, written as "Group: what it does":
+#   hl.bind("SUPER + F", ..., { description = "Windows: Fullscreen" })
+# Binds sharing modifiers and description are merged into one line (e.g. 1 … 0).
+
+set -u
+theme="$HOME/.config/rofi/themes/cheatsheet.rasi"
+pidfile="${XDG_RUNTIME_DIR:-/tmp}/hypr-keys.pid"
+
+# Aligned rows: group <tab> keys <tab> description
+list() {
+	hyprctl binds -j | jq -r '
+		def bit($n): ((. / $n) | floor) % 2 == 1;
+		def mods: [
+			(if bit(64) then "Super" else empty end),
+			(if bit(4) then "Ctrl" else empty end),
+			(if bit(8) then "Alt" else empty end),
+			(if bit(1) then "Shift" else empty end)
+		];
+		def pretty: {
+			"return": "Enter", "space": "Space", "slash": "/",
+			"bracketleft": "[", "bracketright": "]",
+			"up": "↑", "down": "↓", "left": "←", "right": "→",
+			"mouse:272": "Left drag", "mouse:273": "Right drag",
+			"mouse_down": "Scroll ↓", "mouse_up": "Scroll ↑"
+		}[ascii_downcase] // (if length == 1 then ascii_upcase else . end);
+		def joined:
+			(if all(test("^[A-Z]$")) then sort else . end)
+			| if length > 4 then "\(first) … \(last)" else join(" / ") end;
+		def pad($n): . + " " * ([$n - length, 0] | max) // .;
+		def widest(f): map(f | length) | max;
+
+		[ .[] | select(.description != "")
+			| (.description | capture("^(?<group>[^:]+): *(?<text>.+)$")
+				// { group: "Other", text: . }) as $d
+			| { group: $d.group, text: $d.text, mods: (.modmask | mods), key: (.key | pretty) } ]
+		| to_entries | map(.value + { i: .key })
+		| group_by(.group) | sort_by(.[0].i)
+		| map(group_by([.mods, .text]) | sort_by(.[0].i)) | add // []
+		| map({ group: .[0].group, text: .[0].text,
+			keys: ((.[0].mods + [map(.key) | joined]) | join(" + ")) })
+		| widest(.group) as $g | widest(.keys) as $k
+		| .[]
+		| "\(.group | pad($g))\t\(.keys | pad($k))\t\(.text)"'
+}
+
+# Rofi rows: plain text to search in, plus a styled version to show.
+# permanent=false is needed: rofi 2.0.0 otherwise kept showing one row under any filter.
+rofi_rows() {
+	local group keys text plain
+	while IFS=$'\t' read -r group keys text; do
+		plain="$group  $keys  $text"
+		group=${group//&/\&amp;} keys=${keys//&/\&amp;} text=${text//&/\&amp;}
+		group=${group//</\&lt;} keys=${keys//</\&lt;} text=${text//</\&lt;}
+		printf '%s\0permanent\x1ffalse\x1fdisplay\x1f<span alpha="55%%">%s</span>  <b>%s</b>  %s\n' \
+			"$plain" "$group" "$keys" "$text"
+	done
+}
+
+if [ "${1:-}" = "--list" ]; then
+	list | sed 's/\t/  /g'
+	exit
+fi
+
+# Second press closes the popup
+pkill -F "$pidfile" -x rofi 2>/dev/null && exit 0
+
+rows=$(list)
+if [ -z "$rows" ]; then
+	notify-send -a hypr-keys "Shortcuts" "No Hyprland binds with a description found"
+	exit 1
+fi
+
+# The theme only sets colours and the window; fill in the rest, tall enough for every row
+style='
+* { font: "JetBrainsMono Nerd Font 11"; background-color: transparent; text-color: @fg; }
+window { width: 900px; }
+mainbox { spacing: 12px; }
+inputbar { children: [ prompt, entry ]; spacing: 12px; padding: 0px 6px; }
+prompt { text-color: @accent; }
+entry { placeholder: "type to filter, Esc to close"; placeholder-color: #6c7086; }
+listview { lines: '$(wc -l <<<"$rows")'; spacing: 1px; }
+element { children: [ element-text ]; padding: 1px 6px; border-radius: 6px; }
+element selected { background-color: #313244; }
+element-text { text-color: inherit; highlight: bold #89b4fa; }
+'
+
+rofi_rows <<<"$rows" | rofi -dmenu -i -markup-rows -no-custom -p "Shortcuts" \
+	-pid "$pidfile" -theme "$theme" -theme-str "$style" >/dev/null
+exit 0

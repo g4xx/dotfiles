@@ -57,3 +57,55 @@ hl.window_rule({
 	size = "600 400",
 	center = true,
 })
+
+hl.window_rule({
+	name = "floatbtop",
+	match = { class = "^(floatbtop)$" },
+	float = true,
+	size = "900 600",
+})
+
+-- hl.window_rule({
+-- 	name = "gow-background",
+-- 	match = { class = "^(PS2-Recomp).*" },
+-- 	workspace = "9 silent",
+-- 	no_initial_focus = true,
+-- 	no_focus = true,
+-- })
+
+hl.window_rule({
+	name = "float-pin-android",
+	match = { class = "^(scrcpy)$" },
+	float = true,
+	pin = true,
+	size = "380 820",
+	-- top-right corner; uses the fixed width (380 + 20 gap) since window_w is scrcpy's pre-resize width
+	move = "monitor_w-400 50",
+})
+
+-- Fixed workspace per app (toggle with Super+W); browser/Joplin open silently, terminals take you along
+local appWorkspaceRules = {
+	hl.window_rule({ name = "ws-browser", match = { class = "^(firefox)$" }, workspace = "1 silent" }),
+	hl.window_rule({ name = "ws-terminal", match = { class = "^(kitty|Alacritty|foot)$" }, workspace = "2" }),
+	hl.window_rule({ name = "ws-joplin", match = { class = "^(appimagekit-joplin)$" }, workspace = "3 silent" }),
+}
+local appWorkspacesOn = true
+
+hl.bind(mainMod .. " + W", function()
+	appWorkspacesOn = not appWorkspacesOn
+	for _, rule in ipairs(appWorkspaceRules) do
+		rule:set_enabled(appWorkspacesOn)
+	end
+	hl.exec_cmd(
+		"notify-send 'App workspaces' '"
+			.. (appWorkspacesOn and "ON: apps open on their own workspace" or "OFF: apps open here")
+			.. "'"
+	)
+end, { description = "Workspaces: Apps open on their own workspace, on / off" })
+
+-- Joplin always fullscreen (independent of the Super+W toggle)
+hl.window_rule({
+	name = "joplin-fullscreen",
+	match = { class = "^(appimagekit-joplin)$" },
+	fullscreen = true,
+})

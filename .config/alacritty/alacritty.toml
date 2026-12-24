@@ -43,4 +43,13 @@ bindings = [
   { key = "Minus",   mods = "Control",       action = "DecreaseFontSize" },
   { key = "Key0",    mods = "Control",       action = "ResetFontSize"    },
   { key = "Enter",   mods = "Shift",         chars = "\n" },
+  { key = "Up",      mods = "Control|Shift", mode = "~Alt", action = "ScrollPageUp"   },
+  { key = "Down",    mods = "Control|Shift", mode = "~Alt", action = "ScrollPageDown" },
+  { key = "Up",      mods = "Control|Shift", mode = "Alt",  chars = "\u001b[5~" },
+  { key = "Down",    mods = "Control|Shift", mode = "Alt",  chars = "\u001b[6~" },
 ]
+
+#[[keyboard.bindings]]
+#key = "Return"
+#mods = "Shift"
+#chars = "\u001B\r"

@@ -6,3 +6,12 @@ for f in ~/.config/zshrc/*; do
         [[ -f "$c" ]] && source "$c" || source "$f"
     fi
 done
+
+# Android SDK / emulator (everything lives in ~/Android)
+export ANDROID_HOME="$HOME/Android/Sdk"
+export ANDROID_USER_HOME="$HOME/Android/home"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+export PATH="$HOME/Android/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+
+# opencode
+export PATH=/home/gaxx/.opencode/bin:$PATH
